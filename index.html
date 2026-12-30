@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 Habit Tracker</title>
+  <!-- Tailwind CSS with class-based dark mode -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          boxShadow: {
+            'soft': '0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03)',
+            'card': '0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 1px 3px 0 rgba(15, 23, 42, 0.03)',
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Chart.js for Analytics Line Graph -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Crisp checkmark pop animation */
+    @keyframes checkPop {
+      0% { transform: scale(0.75); opacity: 0.4; }
+      55% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-check {
+      animation: checkPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* Smooth view transition */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter {
+      animation: fadeSlideIn 0.22s ease-out;
+    }
+    /* Subtle toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter {
+      animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-indigo-100 dark:selection:bg-indigo-900/50">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight text-slate-900 dark:text-white truncate leading-tight">2027 Habit Tracker</h1>
+          <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-none mt-0.5">All 365 days &middot; Local Sync</p>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Export / Import Button -->
+        <button id="open-data-modal-btn" type="button" title="Backup & Transfer Data" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 border border-slate-200/70 dark:border-slate-700 transition">
+          <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 7.5h-.75A2.25 2.25 0 004.5 9.75v7.5a2.25 2.25 0 002.25 2.25h7.5a2.25 2.25 0 002.25-2.25v-7.5a2.25 2.25 0 00-2.25-2.25h-.75m-6 3.75l3 3m0 0l3-3m-3 3V1.5m6 9h.75a2.25 2.25 0 012.25 2.25v7.5a2.25 2.25 0 01-2.25 2.25h-7.5a2.25 2.25 0 01-2.25-2.25v-.75" />
+          </svg>
+          <span class="hidden sm:inline">Backup</span>
+        </button>
+
+        <!-- Light / Dark Theme Toggle -->
+        <button id="theme-toggle-btn" type="button" aria-label="Toggle dark mode" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 border border-slate-200/70 dark:border-slate-700 transition">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop / Tablet Segmented Tab Navigation -->
+    <nav class="hidden sm:block max-w-4xl mx-auto px-6">
+      <div class="flex gap-1 -mb-px" role="tablist" aria-label="Main navigation">
+        <button data-tab="daily" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+          </svg>
+          Daily Check-in
+        </button>
+        <button data-tab="habits" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+          </svg>
+          Habits
+        </button>
+        <button data-tab="analytics" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+          </svg>
+          Analytics
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 sm:pb-14">
+
+    <!-- ============================================================ -->
+    <!-- TAB 1: DAILY CHECK-IN                                        -->
+    <!-- ============================================================ -->
+    <section id="view-daily" class="space-y-5 view-enter">
+
+      <!-- Month & Date Control Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card p-4 sm:p-5 space-y-4">
+        <!-- Top Row: Month selector + Date picker + Jump to Jan 1 -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2">
+            <select id="daily-month-select" aria-label="Select month in 2027" class="text-sm font-semibold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 cursor-pointer transition">
+              <!-- Populated by JS -->
+            </select>
+            <button id="jump-jan1-btn" type="button" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 px-2.5 py-1.5 rounded-lg border border-transparent hover:border-indigo-200/70 dark:hover:border-indigo-800/60 transition">
+              Jump to Jan 1
+            </button>
+          </div>
+          <input
+            type="date"
+            id="quick-date-picker"
+            min="2027-01-01"
+            max="2027-12-31"
+            value="2027-01-01"
+            aria-label="Pick any date in 2027"
+            class="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 cursor-pointer transition"
+          />
+        </div>
+
+        <!-- Date Navigation Row -->
+        <div class="flex items-center justify-between gap-3">
+          <button id="prev-day-btn" type="button" aria-label="Previous day" class="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 flex items-center justify-center transition disabled:opacity-35 disabled:pointer-events-none shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+            </svg>
+          </button>
+
+          <div class="text-center flex-1 min-w-0">
+            <h2 id="selected-date-label" class="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white tracking-tight truncate">Friday, Jan 1, 2027</h2>
+            <p id="selected-date-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Day 1 of 365</p>
+          </div>
+
+          <button id="next-day-btn" type="button" aria-label="Next day" class="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 flex items-center justify-center transition disabled:opacity-35 disabled:pointer-events-none shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Horizontal Scrollable Quick Day Strip -->
+        <div id="day-strip" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 pt-1" aria-label="Days of selected month">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Daily Summary Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div class="flex-1 min-w-0 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Daily Progress</span>
+            <span id="daily-summary-text" class="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">0 of 0 habits completed (0%)</span>
+          </div>
+          <div class="h-2.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="daily-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-300 ease-out" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="sm:border-l sm:border-slate-200/80 dark:sm:border-slate-800 sm:pl-5 flex items-center gap-3 shrink-0">
+          <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-100 dark:border-amber-900/50">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 8.287 8.287 0 009 9.6a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18a3.75 3.75 0 00.495-7.467 5.99 5.99 0 00-1.925 3.546 5.974 5.974 0 01-2.133-1A3.75 3.75 0 0012 18z" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-none">Active Streak</p>
+            <p id="daily-streak-value" class="text-lg font-bold text-slate-900 dark:text-white leading-tight mt-0.5 tabular-nums">0 days</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Habit Checklist -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Your Checklist</h3>
+          <button id="goto-habits-link" type="button" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline transition">
+            + Manage habits
+          </button>
+        </div>
+
+        <div id="daily-habits-list" class="space-y-2.5">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="daily-empty-state" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 mx-auto flex items-center justify-center mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+          </div>
+          <h4 class="text-sm font-semibold text-slate-900 dark:text-white">No habits yet</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">Add your first habit in the Habits tab to start tracking 2027.</p>
+          <button id="empty-add-habit-btn" type="button" class="mt-4 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition">
+            Go to Habits
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 2: HABITS MANAGEMENT                                     -->
+    <!-- ============================================================ -->
+    <section id="view-habits" class="hidden space-y-5 view-enter">
+
+      <!-- Add Habit Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card p-4 sm:p-6">
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-3.5">Add a New Habit</h2>
+        <form id="add-habit-form" class="space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="new-habit-name" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Habit Name</label>
+              <input
+                type="text"
+                id="new-habit-name"
+                placeholder="e.g., Morning Hydration"
+                maxlength="60"
+                required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition"
+              />
+            </div>
+            <div>
+              <label for="new-habit-note" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Goal / Note <span class="text-slate-400 font-normal">(optional)</span></label>
+              <input
+                type="text"
+                id="new-habit-note"
+                placeholder="e.g., 8 glasses before dinner"
+                maxlength="80"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition"
+              />
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Color Tag:</span>
+              <div id="color-picker-row" class="flex items-center gap-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-sm font-semibold shadow-sm transition shrink-0 inline-flex items-center justify-center gap-1.5"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Add Habit
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Active Habits List -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Active Habits (<span id="habits-count">0</span>)</h3>
+          <span class="text-xs text-slate-400 dark:text-slate-500">Tracked across all of 2027</span>
+        </div>
+
+        <div id="manage-habits-list" class="space-y-2.5">
+          <!-- Populated by JS -->
+        </div>
+
+        <div id="manage-empty-state" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center">
+          <p class="text-sm font-medium text-slate-600 dark:text-slate-300">No active habits</p>
+          <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Create a habit above to start building consistency in 2027.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 3: ANALYTICS                                             -->
+    <!-- ============================================================ -->
+    <section id="view-analytics" class="hidden space-y-5 view-enter">
+
+      <!-- View Toggle & Month Selector Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800/80 self-start">
+          <button id="analytics-mode-monthly" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+            Monthly View
+          </button>
+          <button id="analytics-mode-yearly" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+            Full Year 2027
+          </button>
+        </div>
+
+        <select id="analytics-month-select" aria-label="Select analytics month" class="text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 cursor-pointer transition self-start sm:self-auto">
+          <!-- Populated by JS -->
+        </select>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Completions</div>
+          <p id="stat-total" class="mt-2 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">0</p>
+          <p id="stat-total-sub" class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">In selected period</p>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Best Day</div>
+          <p id="stat-best" class="mt-2 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">—</p>
+          <p id="stat-best-sub" class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Highest count</p>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Daily Average</div>
+          <p id="stat-avg" class="mt-2 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">0.0</p>
+          <p id="stat-avg-sub" class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Habits / day</p>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Longest Streak</div>
+          <p id="stat-streak" class="mt-2 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">0d</p>
+          <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Consecutive days</p>
+        </div>
+      </div>
+
+      <!-- Line Chart Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 id="chart-title" class="text-base sm:text-lg font-semibold text-slate-900 dark:text-white tracking-tight">January 2027 Progress</h2>
+            <p id="chart-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Number of habits completed each day</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-1 rounded-full self-start sm:self-auto">
+            <span class="w-2 h-2 rounded-full bg-indigo-600 dark:bg-indigo-400"></span>
+            Completed
+          </span>
+        </div>
+
+        <div class="relative w-full h-64 sm:h-80">
+          <canvas id="analytics-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Annual 2027 Contribution Heatmap Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900 dark:text-white tracking-tight">2027 Consistency Heatmap</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Daily completion intensity across all 365 days</p>
+          </div>
+          <!-- Legend -->
+          <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>Less</span>
+            <span class="w-3 h-3 rounded-[3px] bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60"></span>
+            <span class="w-3 h-3 rounded-[3px] bg-emerald-200 dark:bg-emerald-900/70"></span>
+            <span class="w-3 h-3 rounded-[3px] bg-emerald-400 dark:bg-emerald-700"></span>
+            <span class="w-3 h-3 rounded-[3px] bg-emerald-500 dark:bg-emerald-500"></span>
+            <span class="w-3 h-3 rounded-[3px] bg-emerald-700 dark:bg-emerald-400"></span>
+            <span>More</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto pb-2 no-scrollbar">
+          <div class="inline-block min-w-max">
+            <!-- Month labels row -->
+            <div id="heatmap-months" class="grid gap-[3px] mb-1.5 text-[10px] font-medium text-slate-400 dark:text-slate-500"></div>
+            <!-- Heatmap grid (7 rows x 53 cols) -->
+            <div id="heatmap-grid" class="grid grid-flow-col grid-rows-7 gap-[3px]"></div>
+          </div>
+        </div>
+        <p id="heatmap-hover-info" class="text-xs text-slate-500 dark:text-slate-400 h-4">Hover or tap any square to inspect a day in 2027.</p>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 px-2 pb-[env(safe-area-inset-bottom)]">
+    <div class="grid grid-cols-3 h-16">
+      <button data-tab="daily" class="tab-btn-mobile flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+        </svg>
+        <span>Daily</span>
+      </button>
+      <button data-tab="habits" class="tab-btn-mobile flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+        </svg>
+        <span>Habits</span>
+      </button>
+      <button data-tab="analytics" class="tab-btn-mobile flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+        </svg>
+        <span>Analytics</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Export / Import Backup Modal -->
+  <div id="data-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-5 sm:p-6 space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white">Backup & Transfer Data</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Your data is saved locally in this browser. Export a JSON file to back up or move your 2027 progress between devices.</p>
+        </div>
+        <button id="close-data-modal-btn" type="button" aria-label="Close modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <!-- Export -->
+        <button id="export-json-btn" type="button" class="w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-slate-900 dark:text-white">Export JSON Backup</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Download all habits & 2027 check-ins</p>
+            </div>
+          </div>
+        </button>
+
+        <!-- Import -->
+        <label class="w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-slate-900 dark:text-white">Import JSON Backup</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Restore from a previously exported file</p>
+            </div>
+          </div>
+          <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Delete Confirmation Modal -->
+  <div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 max-w-sm w-full p-5 space-y-4">
+      <div>
+        <h3 class="text-base font-semibold text-slate-900 dark:text-white">Delete habit?</h3>
+        <p id="delete-modal-text" class="text-sm text-slate-500 dark:text-slate-400 mt-1">This will remove the habit from your 2027 tracker.</p>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancel-delete-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+        <button id="confirm-delete-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg toast-enter pointer-events-none">
+    Saved
+  </div>
+
+  <!-- App Logic -->
+  <script>
+    (() => {
+      // =========================================================================
+      // CONSTANTS & CONFIGURATION
+      // =========================================================================
+      const YEAR = 2027;
+      const STORAGE_KEY = 'habit_tracker_2027_v1';
+      const THEME_KEY = 'habit_tracker_2027_theme';
+
+      const MONTHS = [
+        { name: 'January', short: 'Jan', days: 31 },
+        { name: 'February', short: 'Feb', days: 28 }, // 2027 is not a leap year
+        { name: 'March', short: 'Mar', days: 31 },
+        { name: 'April', short: 'Apr', days: 30 },
+        { name: 'May', short: 'May', days: 31 },
+        { name: 'June', short: 'Jun', days: 30 },
+        { name: 'July', short: 'Jul', days: 31 },
+        { name: 'August', short: 'Aug', days: 31 },
+        { name: 'September', short: 'Sep', days: 30 },
+        { name: 'October', short: 'Oct', days: 31 },
+        { name: 'November', short: 'Nov', days: 30 },
+        { name: 'December', short: 'Dec', days: 31 }
+      ];
+
+      const COLOR_PALETTE = [
+        { id: 'indigo',  bg: 'bg-indigo-500',  ring: 'ring-indigo-400',  soft: 'bg-indigo-50 dark:bg-indigo-950/50',  text: 'text-indigo-700 dark:text-indigo-300' },
+        { id: 'emerald', bg: 'bg-emerald-500', ring: 'ring-emerald-400', soft: 'bg-emerald-50 dark:bg-emerald-950/50', text: 'text-emerald-700 dark:text-emerald-300' },
+        { id: 'amber',   bg: 'bg-amber-500',   ring: 'ring-amber-400',   soft: 'bg-amber-50 dark:bg-amber-950/50',     text: 'text-amber-700 dark:text-amber-300' },
+        { id: 'rose',    bg: 'bg-rose-500',    ring: 'ring-rose-400',    soft: 'bg-rose-50 dark:bg-rose-950/50',       text: 'text-rose-700 dark:text-rose-300' },
+        { id: 'sky',     bg: 'bg-sky-500',     ring: 'ring-sky-400',     soft: 'bg-sky-50 dark:bg-sky-950/50',         text: 'text-sky-700 dark:text-sky-300' },
+        { id: 'violet',  bg: 'bg-violet-500',  ring: 'ring-violet-400',  soft: 'bg-violet-50 dark:bg-violet-950/50',   text: 'text-violet-700 dark:text-violet-300' }
+      ];
+
+      const STARTER_HABITS = [
+        { id: 'starter-1', name: 'Morning Hydration', note: 'Drink 16oz of water after waking up', color: 'sky', createdAt: 1 },
+        { id: 'starter-2', name: '30 Min Exercise', note: 'Walk, run, lift, or stretch', color: 'emerald', createdAt: 2 },
+        { id: 'starter-3', name: 'Read 20 Pages', note: 'Before bed, no phone', color: 'indigo', createdAt: 3 }
+      ];
+
+      // Build ordered list of all 365 days in 2027
+      const ALL_DAYS_2027 = [];
+      for (let m = 0; m < 12; m++) {
+        for (let d = 1; d <= MONTHS[m].days; d++) {
+          ALL_DAYS_2027.push({
+            month: m,
+            day: d,
+            key: `2027-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+            dayOfYear: ALL_DAYS_2027.length + 1
+          });
+        }
+      }
+
+      // =========================================================================
+      // STATE & PERSISTENCE
+      // =========================================================================
+      const state = {
+        activeTab: 'daily',
+        selectedMonth: 0,      // 0 = Jan 2027
+        selectedDay: 1,        // 1..31
+        selectedColor: 'indigo',
+        analyticsMode: 'monthly', // 'monthly' | 'yearly'
+        analyticsMonth: 0,
+        habits: [],
+        logs: {},              // { "YYYY-MM-DD": { [habitId]: true } }
+        editingHabitId: null,
+        deletingHabitId: null,
+        chart: null
+      };
+
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.habits)) {
+              state.habits = parsed.habits;
+              state.logs = parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {};
+              return;
+            }
+          }
+        } catch (err) {
+          console.error('Failed to load localStorage:', err);
+        }
+        // First-time seed
+        state.habits = STARTER_HABITS.map(h => ({ ...h }));
+        state.logs = {};
+        saveData();
+      }
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            version: 1,
+            year: YEAR,
+            habits: state.habits,
+            logs: state.logs
+          }));
+        } catch (err) {
+          console.error('Failed to save localStorage:', err);
+          showToast('Storage error: could not save');
+        }
+      }
+
+      // =========================================================================
+      // THEME HANDLING
+      // =========================================================================
+      const htmlEl = document.documentElement;
+      const iconSun = document.getElementById('icon-sun');
+      const iconMoon = document.getElementById('icon-moon');
+
+      function applyTheme(theme) {
+        const isDark = theme === 'dark';
+        htmlEl.classList.toggle('dark', isDark);
+        iconSun.classList.toggle('hidden', !isDark);
+        iconMoon.classList.toggle('hidden', isDark);
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        if (state.activeTab === 'analytics') {
+          renderAnalytics();
+        }
+      }
+
+      function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        applyTheme(saved === 'dark' ? 'dark' : 'light');
+      }
+
+      // =========================================================================
+      // HELPERS
+      // =========================================================================
+      function dateKey(month, day) {
+        return `2027-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      }
+
+      function getDayOfYear(month, day) {
+        let sum = day;
+        for (let m = 0; m < month; m++) sum += MONTHS[m].days;
+        return sum;
+      }
+
+      function formatFullDate(month, day) {
+        const d = new Date(YEAR, month, day);
+        return d.toLocaleDateString('en-US', {
+          weekday: 'long',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric'
+        });
+      }
+
+      function getWeekdayShort(month, day) {
+        const d = new Date(YEAR, month, day);
+        return d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2);
+      }
+
+      function getColorMeta(colorId) {
+        return COLOR_PALETTE.find(c => c.id === colorId) || COLOR_PALETTE[0];
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      function generateId() {
+        return 'h_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        const el = document.getElementById('toast');
+        el.textContent = message;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+      }
+
+      function getCompletedCountForDateKey(key) {
+        const dayLog = state.logs[key] || {};
+        let count = 0;
+        for (const h of state.habits) {
+          if (dayLog[h.id]) count++;
+        }
+        return count;
+      }
+
+      // Active streak ending at a given dateKey (consecutive days with >= 1 completed habit)
+      function getGlobalStreakEndingAt(targetKey) {
+        const idx = ALL_DAYS_2027.findIndex(d => d.key === targetKey);
+        if (idx === -1) return 0;
+        let streak = 0;
+        for (let i = idx; i >= 0; i--) {
+          if (getCompletedCountForDateKey(ALL_DAYS_2027[i].key) > 0) {
+            streak++;
+          } else {
+            break;
+          }
+        }
+        return streak;
+      }
+
+      // Longest streak across all 365 days of 2027
+      function getLongestGlobalStreak() {
+        let best = 0;
+        let current = 0;
+        for (const d of ALL_DAYS_2027) {
+          if (getCompletedCountForDateKey(d.key) > 0) {
+            current++;
+            if (current > best) best = current;
+          } else {
+            current = 0;
+          }
+        }
+        return best;
+      }
+
+      // Per-habit total completions in 2027 and longest streak
+      function getHabitStats(habitId) {
+        let total = 0;
+        let bestStreak = 0;
+        let current = 0;
+        for (const d of ALL_DAYS_2027) {
+          if (state.logs[d.key] && state.logs[d.key][habitId]) {
+            total++;
+            current++;
+            if (current > bestStreak) bestStreak = current;
+          } else {
+            current = 0;
+          }
+        }
+        return { total, bestStreak };
+      }
+
+      // =========================================================================
+      // POPULATE MONTH DROPDOWNS
+      // =========================================================================
+      function populateMonthSelects() {
+        const dailySel = document.getElementById('daily-month-select');
+        const analyticsSel = document.getElementById('analytics-month-select');
+        const optionsHtml = MONTHS.map((m, idx) => `<option value="${idx}">${m.name} 2027</option>`).join('');
+        dailySel.innerHTML = optionsHtml;
+        analyticsSel.innerHTML = optionsHtml;
+        dailySel.value = String(state.selectedMonth);
+        analyticsSel.value = String(state.analyticsMonth);
+      }
+
+      // =========================================================================
+      // TAB NAVIGATION
+      // =========================================================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('border-indigo-600', active);
+          btn.classList.toggle('dark:border-indigo-400', active);
+          btn.classList.toggle('text-indigo-600', active);
+          btn.classList.toggle('dark:text-indigo-400', active);
+          btn.classList.toggle('border-transparent', !active);
+          btn.classList.toggle('text-slate-500', !active);
+          btn.classList.toggle('dark:text-slate-400', !active);
+        });
+
+        document.querySelectorAll('.tab-btn-mobile').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('text-indigo-600', active);
+          btn.classList.toggle('dark:text-indigo-400', active);
+          btn.classList.toggle('text-slate-500', !active);
+          btn.classList.toggle('dark:text-slate-400', !active);
+        });
+
+        ['daily', 'habits', 'analytics'].forEach(key => {
+          const el = document.getElementById(`view-${key}`);
+          el.classList.toggle('hidden', key !== tabName);
+        });
+
+        if (tabName === 'daily') {
+          renderDaily();
+          scrollSelectedDayIntoView();
+        } else if (tabName === 'habits') {
+          renderHabitsList();
+        } else if (tabName === 'analytics') {
+          renderAnalytics();
+        }
+      }
+
+      // =========================================================================
+      // RENDER: DAILY CHECK-IN
+      // =========================================================================
+      function renderDayStrip() {
+        const strip = document.getElementById('day-strip');
+        strip.innerHTML = '';
+        const daysInMonth = MONTHS[state.selectedMonth].days;
+        const totalHabits = state.habits.length;
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const isSelected = d === state.selectedDay;
+          const completed = getCompletedCountForDateKey(dateKey(state.selectedMonth, d));
+          const allDone = totalHabits > 0 && completed === totalHabits;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.day = d;
+          btn.className = `shrink-0 w-11 py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs transition border ${
+            isSelected
+              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+              : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border-slate-200/70 dark:border-slate-700/70 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`;
+
+          const dotClass = isSelected
+            ? (completed > 0 ? 'bg-emerald-300' : 'bg-indigo-400/50')
+            : (allDone ? 'bg-emerald-500' : completed > 0 ? 'bg-indigo-400' : 'bg-transparent');
+
+          btn.innerHTML = `
+            <span class="text-[10px] font-medium ${isSelected ? 'text-indigo-100' : 'text-slate-400 dark:text-slate-500'}">${getWeekdayShort(state.selectedMonth, d)}</span>
+            <span class="font-semibold text-sm leading-none">${d}</span>
+            <span class="w-1.5 h-1.5 rounded-full mt-0.5 ${dotClass}"></span>
+          `;
+          btn.addEventListener('click', () => {
+            state.selectedDay = d;
+            renderDaily();
+          });
+          strip.appendChild(btn);
+        }
+      }
+
+      function scrollSelectedDayIntoView() {
+        const btn = document.querySelector(`#day-strip [data-day="${state.selectedDay}"]`);
+        if (btn) btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+
+      function renderDaily() {
+        const key = dateKey(state.selectedMonth, state.selectedDay);
+        document.getElementById('daily-month-select').value = String(state.selectedMonth);
+        document.getElementById('quick-date-picker').value = key;
+        document.getElementById('selected-date-label').textContent = formatFullDate(state.selectedMonth, state.selectedDay);
+        document.getElementById('selected-date-sub').textContent = `Day ${getDayOfYear(state.selectedMonth, state.selectedDay)} of 365`;
+
+        const isFirstDay = state.selectedMonth === 0 && state.selectedDay === 1;
+        const isLastDay = state.selectedMonth === 11 && state.selectedDay === 31;
+        document.getElementById('prev-day-btn').disabled = isFirstDay;
+        document.getElementById('next-day-btn').disabled = isLastDay;
+
+        const total = state.habits.length;
+        const completed = getCompletedCountForDateKey(key);
+        const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+        document.getElementById('daily-summary-text').textContent = `${completed} of ${total} habits completed (${pct}%)`;
+        document.getElementById('daily-progress-bar').style.width = `${pct}%`;
+
+        const streak = getGlobalStreakEndingAt(key);
+        document.getElementById('daily-streak-value').textContent = `${streak} ${streak === 1 ? 'day' : 'days'}`;
+
+        renderDayStrip();
+
+        const listEl = document.getElementById('daily-habits-list');
+        const emptyEl = document.getElementById('daily-empty-state');
+
+        if (total === 0) {
+          listEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        const dayLog = state.logs[key] || {};
+        listEl.innerHTML = '';
+
+        state.habits.forEach(habit => {
+          const isDone = Boolean(dayLog[habit.id]);
+          const color = getColorMeta(habit.color);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-full text-left flex items-center gap-3.5 p-4 rounded-2xl border transition-all duration-150 active:scale-[0.99] shadow-soft ${
+            isDone
+              ? 'bg-emerald-50/60 dark:bg-emerald-950/25 border-emerald-200/90 dark:border-emerald-900/60'
+              : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          }`;
+
+          btn.innerHTML = `
+            <div class="w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 transition-all duration-150 ${
+              isDone
+                ? 'bg-emerald-500 border-emerald-500 text-white animate-check'
+                : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-transparent'
+            }">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 ${color.bg}"></span>
+                <span class="text-sm sm:text-base font-medium truncate transition-all ${
+                  isDone ? 'text-slate-400 dark:text-slate-500 line-through' : 'text-slate-900 dark:text-white'
+                }">${escapeHtml(habit.name)}</span>
+              </div>
+              ${habit.note ? `<p class="text-xs mt-0.5 pl-[18px] truncate ${isDone ? 'text-slate-400/80 dark:text-slate-600' : 'text-slate-500 dark:text-slate-400'}">${escapeHtml(habit.note)}</p>` : ''}
+            </div>
+            <span class="text-xs font-semibold shrink-0 px-2 py-0.5 rounded-full ${
+              isDone
+                ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/70'
+                : 'text-slate-400 dark:text-slate-500'
+            }">${isDone ? 'Done' : 'Tap'}</span>
+          `;
+
+          btn.addEventListener('click', () => {
+            if (!state.logs[key]) state.logs[key] = {};
+            if (isDone) {
+              delete state.logs[key][habit.id];
+            } else {
+              state.logs[key][habit.id] = true;
+            }
+            saveData();
+            renderDaily();
+          });
+
+          listEl.appendChild(btn);
+        });
+      }
+
+      // =========================================================================
+      // RENDER: HABITS TAB
+      // =========================================================================
+      function renderColorPicker() {
+        const row = document.getElementById('color-picker-row');
+        row.innerHTML = '';
+        COLOR_PALETTE.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('aria-label', `Select ${c.id} color`);
+          btn.className = `w-6 h-6 rounded-full ${c.bg} transition-transform ${
+            state.selectedColor === c.id
+              ? 'ring-2 ring-offset-2 ring-slate-400 dark:ring-slate-500 dark:ring-offset-slate-900 scale-110'
+              : 'opacity-75 hover:opacity-100 hover:scale-105'
+          }`;
+          btn.addEventListener('click', () => {
+            state.selectedColor = c.id;
+            renderColorPicker();
+          });
+          row.appendChild(btn);
+        });
+      }
+
+      function renderHabitsList() {
+        document.getElementById('habits-count').textContent = state.habits.length;
+        const listEl = document.getElementById('manage-habits-list');
+        const emptyEl = document.getElementById('manage-empty-state');
+
+        if (state.habits.length === 0) {
+          listEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+        listEl.innerHTML = '';
+
+        state.habits.forEach(habit => {
+          const color = getColorMeta(habit.color);
+          const stats = getHabitStats(habit.id);
+          const card = document.createElement('div');
+          card.className = 'bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-4';
+
+          if (state.editingHabitId === habit.id) {
+            card.innerHTML = `
+              <div class="space-y-2.5">
+                <input id="edit-name-input" type="text" maxlength="60" value="${escapeHtml(habit.name)}" class="w-full px-3 py-2 rounded-xl border border-indigo-400 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                <input id="edit-note-input" type="text" maxlength="80" placeholder="Optional note or goal" value="${escapeHtml(habit.note || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                <div class="flex justify-end gap-2">
+                  <button id="cancel-edit-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+                  <button id="save-edit-btn" type="button" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Save</button>
+                </div>
+              </div>
+            `;
+            const nameInput = card.querySelector('#edit-name-input');
+            const noteInput = card.querySelector('#edit-note-input');
+            const commit = () => {
+              const newName = nameInput.value.trim();
+              if (newName) {
+                habit.name = newName;
+                habit.note = noteInput.value.trim();
+                saveData();
+                showToast('Habit updated');
+              }
+              state.editingHabitId = null;
+              renderHabitsList();
+            };
+            card.querySelector('#save-edit-btn').addEventListener('click', commit);
+            card.querySelector('#cancel-edit-btn').addEventListener('click', () => {
+              state.editingHabitId = null;
+              renderHabitsList();
+            });
+            nameInput.addEventListener('keydown', e => {
+              if (e.key === 'Enter') commit();
+              if (e.key === 'Escape') { state.editingHabitId = null; renderHabitsList(); }
+            });
+            setTimeout(() => nameInput.focus(), 10);
+          } else {
+            card.innerHTML = `
+              <div class="flex items-center gap-3">
+                <span class="w-3 h-3 rounded-full shrink-0 ${color.bg}"></span>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm sm:text-base font-medium text-slate-900 dark:text-white truncate">${escapeHtml(habit.name)}</p>
+                  ${habit.note ? `<p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(habit.note)}</p>` : ''}
+                </div>
+                <div class="hidden sm:flex items-center gap-2 shrink-0">
+                  <span class="text-[11px] font-medium px-2.5 py-1 rounded-full ${color.soft} ${color.text} tabular-nums">${stats.total} done</span>
+                  <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">Best: ${stats.bestStreak}d</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button class="edit-btn p-2 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition" aria-label="Edit habit">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                    </svg>
+                  </button>
+                  <button class="delete-btn p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" aria-label="Delete habit">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="flex sm:hidden items-center gap-2 mt-2.5 pl-6">
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${color.soft} ${color.text} tabular-nums">${stats.total} done in 2027</span>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">Best streak: ${stats.bestStreak}d</span>
+              </div>
+            `;
+
+            card.querySelector('.edit-btn').addEventListener('click', () => {
+              state.editingHabitId = habit.id;
+              renderHabitsList();
+            });
+            card.querySelector('.delete-btn').addEventListener('click', () => {
+              state.deletingHabitId = habit.id;
+              document.getElementById('delete-modal-text').textContent = `Delete "${habit.name}"? This removes it from your 2027 tracker.`;
+              document.getElementById('delete-modal').classList.remove('hidden');
+            });
+          }
+
+          listEl.appendChild(card);
+        });
+      }
+
+      // =========================================================================
+      // RENDER: ANALYTICS (CHART + HEATMAP)
+      // =========================================================================
+      function renderAnalytics() {
+        const monthlyBtn = document.getElementById('analytics-mode-monthly');
+        const yearlyBtn = document.getElementById('analytics-mode-yearly');
+        const monthSel = document.getElementById('analytics-month-select');
+
+        const isMonthly = state.analyticsMode === 'monthly';
+        monthlyBtn.className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+          isMonthly
+            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+        }`;
+        yearlyBtn.className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+          !isMonthly
+            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+        }`;
+        monthSel.classList.toggle('hidden', !isMonthly);
+        monthSel.value = String(state.analyticsMonth);
+
+        let labels = [];
+        let dataPoints = [];
+        let total = 0;
+        let bestCount = 0;
+        let bestLabel = '—';
+        let avg = 0;
+
+        if (isMonthly) {
+          const m = state.analyticsMonth;
+          const days = MONTHS[m].days;
+          document.getElementById('chart-title').textContent = `${MONTHS[m].name} 2027 Progress`;
+          document.getElementById('chart-subtitle').textContent = 'Habits completed per day';
+          document.getElementById('stat-total-sub').textContent = `In ${MONTHS[m].name} 2027`;
+          document.getElementById('stat-avg-sub').textContent = `Habits / day (${days} days)`;
+
+          for (let d = 1; d <= days; d++) {
+            const c = getCompletedCountForDateKey(dateKey(m, d));
+            labels.push(`${d}`);
+            dataPoints.push(c);
+            total += c;
+            if (c > bestCount) {
+              bestCount = c;
+              bestLabel = `${MONTHS[m].short} ${d}`;
+            }
+          }
+          avg = total / days;
+        } else {
+          document.getElementById('chart-title').textContent = 'Full Year 2027 Progress';
+          document.getElementById('chart-subtitle').textContent = 'Total habits completed per month';
+          document.getElementById('stat-total-sub').textContent = 'Across all of 2027';
+          document.getElementById('stat-avg-sub').textContent = 'Habits / day (365 days)';
+
+          for (let m = 0; m < 12; m++) {
+            let monthSum = 0;
+            for (let d = 1; d <= MONTHS[m].days; d++) {
+              const c = getCompletedCountForDateKey(dateKey(m, d));
+              monthSum += c;
+              if (c > bestCount) {
+                bestCount = c;
+                bestLabel = `${MONTHS[m].short} ${d}`;
+              }
+            }
+            labels.push(MONTHS[m].short);
+            dataPoints.push(monthSum);
+            total += monthSum;
+          }
+          avg = total / 365;
+        }
+
+        document.getElementById('stat-total').textContent = total;
+        document.getElementById('stat-avg').textContent = avg.toFixed(1);
+        document.getElementById('stat-best').textContent = bestCount > 0 ? bestCount : '—';
+        document.getElementById('stat-best-sub').textContent = bestCount > 0 ? bestLabel : 'Highest single-day count';
+        document.getElementById('stat-streak').textContent = `${getLongestGlobalStreak()}d`;
+
+        const isDark = htmlEl.classList.contains('dark');
+        const tickColor = isDark ? '#94a3b8' : '#64748b';
+        const gridColor = isDark ? '#1e293b' : '#f1f5f9';
+        const lineColor = isDark ? '#818cf8' : '#4f46e5';
+        const pointBg = isDark ? '#0f172a' : '#ffffff';
+
+        const canvas = document.getElementById('analytics-chart');
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+        gradient.addColorStop(0, isDark ? 'rgba(129, 140, 248, 0.25)' : 'rgba(79, 70, 229, 0.18)');
+        gradient.addColorStop(1, 'rgba(79, 70, 229, 0)');
+
+        const suggestedMax = Math.max(...dataPoints, isMonthly ? state.habits.length : 10, 3);
+
+        if (state.chart) {
+          state.chart.destroy();
+        }
+
+        state.chart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Completed',
+              data: dataPoints,
+              borderColor: lineColor,
+              backgroundColor: gradient,
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.35,
+              pointRadius: isMonthly ? 3 : 4,
+              pointHoverRadius: 6,
+              pointBackgroundColor: pointBg,
+              pointBorderColor: lineColor,
+              pointBorderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: isDark ? '#f8fafc' : '#0f172a',
+                titleColor: isDark ? '#0f172a' : '#f8fafc',
+                bodyColor: isDark ? '#334155' : '#e2e8f0',
+                padding: 10,
+                cornerRadius: 10,
+                displayColors: false,
+                callbacks: {
+                  title: items => {
+                    const lbl = items[0]?.label || '';
+                    return isMonthly ? `${MONTHS[state.analyticsMonth].short} ${lbl}, 2027` : `${lbl} 2027`;
+                  },
+                  label: item => {
+                    const v = item.parsed.y;
+                    return `${v} ${v === 1 ? 'habit' : 'habits'} completed`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                border: { display: false },
+                ticks: { color: tickColor, font: { size: 11, family: 'Inter' }, maxRotation: 0 }
+              },
+              y: {
+                beginAtZero: true,
+                suggestedMax,
+                border: { display: false },
+                grid: { color: gridColor },
+                ticks: { color: tickColor, font: { size: 11, family: 'Inter' }, stepSize: 1, precision: 0 }
+              }
+            }
+          }
+        });
+
+        renderHeatmap();
+      }
+
+      function renderHeatmap() {
+        const grid = document.getElementById('heatmap-grid');
+        const monthsRow = document.getElementById('heatmap-months');
+        const hoverInfo = document.getElementById('heatmap-hover-info');
+        grid.innerHTML = '';
+        monthsRow.innerHTML = '';
+
+        // Jan 1, 2027 is a Friday (day index 5: Sun=0..Sat=6)
+        const startOffset = new Date(YEAR, 0, 1).getDay();
+        const totalCells = startOffset + 365;
+        const totalCols = Math.ceil(totalCells / 7);
+
+        monthsRow.style.gridTemplateColumns = `repeat(${totalCols}, 12px)`;
+        const monthStarts = new Map();
+        ALL_DAYS_2027.forEach((d, idx) => {
+          if (d.day === 1) {
+            const col = Math.floor((startOffset + idx) / 7);
+            monthStarts.set(col, MONTHS[d.month].short);
+          }
+        });
+
+        for (let c = 0; c < totalCols; c++) {
+          const span = document.createElement('span');
+          span.textContent = monthStarts.get(c) || '';
+          span.className = 'whitespace-nowrap';
+          monthsRow.appendChild(span);
+        }
+
+        // Empty leading cells before Jan 1
+        for (let i = 0; i < startOffset; i++) {
+          const empty = document.createElement('div');
+          empty.className = 'w-3 h-3 rounded-[3px]';
+          grid.appendChild(empty);
+        }
+
+        const totalHabits = state.habits.length;
+        ALL_DAYS_2027.forEach(d => {
+          const count = getCompletedCountForDateKey(d.key);
+          const ratio = totalHabits > 0 ? count / totalHabits : 0;
+
+          let colorClass = 'bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60';
+          if (count > 0) {
+            if (ratio <= 0.25) colorClass = 'bg-emerald-200 dark:bg-emerald-900/70';
+            else if (ratio <= 0.5) colorClass = 'bg-emerald-400 dark:bg-emerald-700';
+            else if (ratio < 1) colorClass = 'bg-emerald-500 dark:bg-emerald-500';
+            else colorClass = 'bg-emerald-700 dark:bg-emerald-400';
+          }
+
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = `w-3 h-3 rounded-[3px] transition-transform hover:scale-125 focus:outline-none focus:ring-1 focus:ring-indigo-500 ${colorClass}`;
+          const label = `${MONTHS[d.month].short} ${d.day}, 2027 — ${count} of ${totalHabits} completed`;
+          cell.setAttribute('aria-label', label);
+          cell.title = label;
+
+          cell.addEventListener('mouseenter', () => { hoverInfo.textContent = label; });
+          cell.addEventListener('click', () => {
+            hoverInfo.textContent = label;
+            state.selectedMonth = d.month;
+            state.selectedDay = d.day;
+          });
+          grid.appendChild(cell);
+        });
+      }
+
+      // =========================================================================
+      // EXPORT / IMPORT JSON
+      // =========================================================================
+      function exportBackup() {
+        const payload = JSON.stringify({
+          app: '2027 Habit Tracker',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          habits: state.habits,
+          logs: state.logs
+        }, null, 2);
+
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `2027-habit-tracker-backup.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup downloaded');
+      }
+
+      function importBackup(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const parsed = JSON.parse(String(e.target.result));
+            if (!Array.isArray(parsed.habits) || typeof parsed.logs !== 'object' || parsed.logs === null) {
+              showToast('Invalid backup file format');
+              return;
+            }
+            state.habits = parsed.habits;
+            state.logs = parsed.logs;
+            saveData();
+            document.getElementById('data-modal').classList.add('hidden');
+            renderDaily();
+            renderHabitsList();
+            if (state.activeTab === 'analytics') renderAnalytics();
+            showToast('Backup restored successfully');
+          } catch (err) {
+            console.error('Import failed:', err);
+            showToast('Could not read JSON file');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // =========================================================================
+      // EVENT WIRING
+      // =========================================================================
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        const next = htmlEl.classList.contains('dark') ? 'light' : 'dark';
+        applyTheme(next);
+      });
+
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('daily-month-select').addEventListener('change', e => {
+        state.selectedMonth = parseInt(e.target.value, 10);
+        state.selectedDay = Math.min(state.selectedDay, MONTHS[state.selectedMonth].days);
+        renderDaily();
+        scrollSelectedDayIntoView();
+      });
+
+      document.getElementById('jump-jan1-btn').addEventListener('click', () => {
+        state.selectedMonth = 0;
+        state.selectedDay = 1;
+        renderDaily();
+        scrollSelectedDayIntoView();
+      });
+
+      document.getElementById('quick-date-picker').addEventListener('change', e => {
+        const val = e.target.value;
+        if (val && val.startsWith('2027-')) {
+          const [, mm, dd] = val.split('-');
+          const m = parseInt(mm, 10) - 1;
+          const d = parseInt(dd, 10);
+          if (m >= 0 && m < 12 && d >= 1 && d <= MONTHS[m].days) {
+            state.selectedMonth = m;
+            state.selectedDay = d;
+            renderDaily();
+            scrollSelectedDayIntoView();
+          }
+        }
+      });
+
+      document.getElementById('prev-day-btn').addEventListener('click', () => {
+        if (state.selectedDay > 1) {
+          state.selectedDay--;
+        } else if (state.selectedMonth > 0) {
+          state.selectedMonth--;
+          state.selectedDay = MONTHS[state.selectedMonth].days;
+        }
+        renderDaily();
+        scrollSelectedDayIntoView();
+      });
+
+      document.getElementById('next-day-btn').addEventListener('click', () => {
+        if (state.selectedDay < MONTHS[state.selectedMonth].days) {
+          state.selectedDay++;
+        } else if (state.selectedMonth < 11) {
+          state.selectedMonth++;
+          state.selectedDay = 1;
+        }
+        renderDaily();
+        scrollSelectedDayIntoView();
+      });
+
+      document.getElementById('goto-habits-link').addEventListener('click', () => switchTab('habits'));
+      document.getElementById('empty-add-habit-btn').addEventListener('click', () => switchTab('habits'));
+
+      document.getElementById('add-habit-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const nameInput = document.getElementById('new-habit-name');
+        const noteInput = document.getElementById('new-habit-note');
+        const name = nameInput.value.trim();
+        if (!name) return;
+
+        state.habits.push({
+          id: generateId(),
+          name,
+          note: noteInput.value.trim(),
+          color: state.selectedColor,
+          createdAt: Date.now()
+        });
+        saveData();
+        nameInput.value = '';
+        noteInput.value = '';
+        renderHabitsList();
+        showToast('Habit added');
+      });
+
+      // Delete modal
+      document.getElementById('cancel-delete-btn').addEventListener('click', () => {
+        state.deletingHabitId = null;
+        document.getElementById('delete-modal').classList.add('hidden');
+      });
+
+      document.getElementById('confirm-delete-btn').addEventListener('click', () => {
+        const id = state.deletingHabitId;
+        state.deletingHabitId = null;
+        document.getElementById('delete-modal').classList.add('hidden');
+        if (id) {
+          state.habits = state.habits.filter(h => h.id !== id);
+          saveData();
+          renderHabitsList();
+          showToast('Habit deleted');
+        }
+      });
+
+      // Analytics controls
+      document.getElementById('analytics-mode-monthly').addEventListener('click', () => {
+        state.analyticsMode = 'monthly';
+        renderAnalytics();
+      });
+      document.getElementById('analytics-mode-yearly').addEventListener('click', () => {
+        state.analyticsMode = 'yearly';
+        renderAnalytics();
+      });
+      document.getElementById('analytics-month-select').addEventListener('change', e => {
+        state.analyticsMonth = parseInt(e.target.value, 10);
+        renderAnalytics();
+      });
+
+      // Backup modal
+      document.getElementById('open-data-modal-btn').addEventListener('click', () => {
+        document.getElementById('data-modal').classList.remove('hidden');
+      });
+      document.getElementById('close-data-modal-btn').addEventListener('click', () => {
+        document.getElementById('data-modal').classList.add('hidden');
+      });
+      document.getElementById('export-json-btn').addEventListener('click', exportBackup);
+      document.getElementById('import-json-input').addEventListener('change', e => {
+        importBackup(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      // =========================================================================
+      // BOOTSTRAP
+      // =========================================================================
+      initTheme();
+      loadData();
+      populateMonthSelects();
+      renderColorPicker();
+      switchTab('daily');
+    })();
+  </script>
+</body>
+</html>
